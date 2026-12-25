@@ -53,7 +53,8 @@ views.settings = async function () {
     : 'No verified Roblox installation detected';
   const detectionDetail = detected.found
     ? `${detected.displayName || 'Roblox'}${detected.version ? ` · version ${detected.version}` : ''}`
-    : 'Install Roblox Player from roblox.com, re-detect, or choose RobloxPlayerBeta.exe manually.';
+    : (Array.isArray(detected.detectionWarnings) && detected.detectionWarnings[0])
+      || 'Install Roblox Player from roblox.com, re-detect, or choose RobloxPlayerBeta.exe manually.';
   const candidateRows = candidates.length > 1 ? `
     <div class="roblox-candidates" role="radiogroup" aria-label="Detected Roblox installations">
       ${candidates.map(candidate => `<label class="roblox-candidate ${candidate.id === selectedInstallationId ? 'selected' : ''}">

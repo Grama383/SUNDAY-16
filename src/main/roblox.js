@@ -18,6 +18,7 @@ const { execFileSync } = require('child_process');
 const PLAYER_EXE = 'RobloxPlayerBeta.exe';
 const CACHE_TTL_MS = 60_000;
 const POWERSHELL_TIMEOUT_MS = 8_000;
+const SIGNATURE_INSPECTION_TIMEOUT_MS = 20_000;
 const REGISTRY_TIMEOUT_MS = 4_000;
 const MAX_PROCESS_OUTPUT = 1024 * 1024;
 const ROBLOX_COMPANY = 'Roblox Corporation';
@@ -36,14 +37,13 @@ const EXECUTABLE_INSPECTION_SCRIPT = [
   "$ErrorActionPreference = 'Stop'",
   "Import-Module (Join-Path $env:SystemRoot 'System32\\WindowsPowerShell\\v1.0\\Modules\\Microsoft.PowerShell.Security\\Microsoft.PowerShell.Security.psd1') -ErrorAction Stop",
   "$paths = ConvertFrom-Json $env:SUNDAY_ROBLOX_CANDIDATES",
-  '$items = @()',
   'foreach ($candidatePath in @($paths)) {',
   '  try {',
   '    $item = Get-Item -LiteralPath ([string]$candidatePath) -ErrorAction Stop',
   '    if ($item.PSIsContainer) { continue }',
   '    $signature = Get-AuthenticodeSignature -LiteralPath $item.FullName',
   '    $version = $item.VersionInfo',
-  '    $items += [pscustomobject]@{',
+  '    $result = [pscustomobject]@{',
   '      path = $item.FullName',
   '      length = [int64]$item.Length',
   '      lastWriteTimeUtc = $item.LastWriteTimeUtc.ToString("o")',
@@ -54,9 +54,9 @@ const EXECUTABLE_INSPECTION_SCRIPT = [
   '      signatureStatus = [string]$signature.Status',
   '      signerSubject = $(if ($signature.SignerCertificate) { [string]$signature.SignerCertificate.Subject } else { "" })',
   '    }',
+  '    [Console]::WriteLine(($result | ConvertTo-Json -Compress -Depth 4))',
   '  } catch { }',
   '}',
-  '$items | ConvertTo-Json -Compress -Depth 4',
 ].join('\n');
 
 const PROCESS_EVIDENCE_SCRIPT = [
@@ -124,6 +124,10 @@ function parseJsonOutput(value) {
   const text = String(value || '').replace(/^\uFEFF/, '').trim();
   if (!text) return [];
   try { return asArray(JSON.parse(text)); } catch (_) { return []; }
+}
+
+function parseInspectionLines(value) {
+  return String(value || '').split(/\r?\n/).flatMap(parseJsonOutput);
 }
 
 function expandEnvVars(value, environment = process.env) {
@@ -326,12 +330,14 @@ function createDiscoveryEngine(customDependencies = {}) {
     return path.join(systemRoot, 'System32', name);
   }
 
-  function runPowerShell(script, extraEnv = {}) {
+  function runPowerShell(script, extraEnv = {}, timeout = POWERSHELL_TIMEOUT_MS) {
+    const utf8Output = '[Console]::OutputEncoding = [System.Text.UTF8Encoding]::new($false)';
+    const encodedScript = Buffer.from(`${utf8Output}\n${script}`, 'utf16le').toString('base64');
     return dependencies.execFileSync(systemExecutable('WindowsPowerShell\\v1.0\\powershell.exe'), [
-      '-NoLogo', '-NoProfile', '-NonInteractive', '-ExecutionPolicy', 'Bypass', '-Command', script,
+      '-NoLogo', '-NoProfile', '-NonInteractive', '-ExecutionPolicy', 'Bypass', '-EncodedCommand', encodedScript,
     ], {
       encoding: 'utf8',
-      timeout: POWERSHELL_TIMEOUT_MS,
+      timeout,
       windowsHide: true,
       maxBuffer: MAX_PROCESS_OUTPUT,
       stdio: ['ignore', 'pipe', 'pipe'],
@@ -339,15 +345,36 @@ function createDiscoveryEngine(customDependencies = {}) {
     });
   }
 
-  function inspectExecutables(candidatePaths) {
+  function inspectExecutables(candidatePaths, warnings = []) {
     const unique = [...new Set(candidatePaths.map(value => normalizePlayerPath(value, dependencies)).filter(Boolean))];
     if (!unique.length) return [];
     if (dependencies.inspectExecutables) return asArray(dependencies.inspectExecutables(unique));
     try {
-      return parseJsonOutput(runPowerShell(EXECUTABLE_INSPECTION_SCRIPT, {
+      return parseInspectionLines(runPowerShell(EXECUTABLE_INSPECTION_SCRIPT, {
         SUNDAY_ROBLOX_CANDIDATES: JSON.stringify(unique),
-      }));
-    } catch (_) { return []; }
+      }, SIGNATURE_INSPECTION_TIMEOUT_MS));
+    } catch (error) {
+      if (error && error.code === 'ETIMEDOUT') {
+        warnings.push('Windows timed out while checking Roblox signatures.');
+        // Completed rows still pass the same signature and identity checks below.
+        return parseInspectionLines(error.stdout);
+      }
+      warnings.push('SUNDAY could not run the Windows signature verifier.');
+      return [];
+    }
+  }
+
+  function inspectionReason(metadata, warnings) {
+    if (metadata && String(metadata.signatureStatus || '').toLowerCase() !== 'valid') {
+      return 'Windows did not report a valid digital signature for this Roblox Player file.';
+    }
+    if (metadata && !isRobloxPublisher(metadata.signerSubject)) {
+      return 'The executable signer did not match Roblox Corporation.';
+    }
+    if (metadata && !hasRobloxProductIdentity(metadata)) {
+      return 'The file details did not match Roblox Player.';
+    }
+    return warnings[0] || 'Windows returned no verification details for this Roblox Player file.';
   }
 
   function inspectProcesses() {
@@ -426,11 +453,19 @@ function createDiscoveryEngine(customDependencies = {}) {
       recordPathEvidence(candidatePath, 'filesystem');
     }
 
-    const inspected = inspectExecutables([...sourcesByPath.values()].map(row => row.path));
+    // Keep the manual path first and the active player ahead of registry and
+    // historical filesystem entries so their signatures are checked first.
+    const candidatePaths = [...sourcesByPath.values()].sort((left, right) => {
+      const priority = row => row.sources.has('manual') ? 2 : row.sources.has('process') ? 1 : 0;
+      return priority(right) - priority(left);
+    }).map(row => row.path);
+    const inspectionWarnings = [];
+    const inspected = inspectExecutables(candidatePaths, inspectionWarnings);
     for (const metadata of inspected) {
       const normalized = normalizePlayerPath(metadata && metadata.path, dependencies);
       const sourceEvidence = sourcesByPath.get(normalized.toLowerCase());
-      const sources = sourceEvidence ? [...sourceEvidence.sources].sort((left, right) => sourceRank(right) - sourceRank(left)) : ['filesystem'];
+      if (!sourceEvidence) continue;
+      const sources = [...sourceEvidence.sources].sort((left, right) => sourceRank(right) - sourceRank(left));
       const source = sources[0];
       const candidate = classicCandidateFromMetadata(metadata, source, dependencies);
       if (candidate) evidence.push(Object.assign(candidate, { sources }));
@@ -453,8 +488,9 @@ function createDiscoveryEngine(customDependencies = {}) {
     }
     if (!selectedId && settings.autoDetect === false && !manual) selected = null;
 
+    if (!selected && manual) warnings.push(pathStatus(manual, inspected, inspectionWarnings).reason);
+    if (!selected && !manual && inspectionWarnings.length) warnings.push(...inspectionWarnings);
     if (!selected && selectedId) warnings.push('The selected Roblox installation is no longer available. Re-detect Roblox installations.');
-    if (!selected && manual) warnings.push('The selected manual Roblox executable could not be verified as a Roblox Corporation player binary.');
 
     return {
       found: !!selected,
@@ -502,13 +538,23 @@ function createDiscoveryEngine(customDependencies = {}) {
 
   function invalidateCache() { cache = null; }
 
-  function pathStatus(value) {
+  function pathStatus(value, inspected, inspectionWarnings = []) {
     const normalized = normalizePlayerPath(value, dependencies);
     if (!String(value || '').trim()) return { ok: false, normalized: '', reason: 'Path is empty.' };
     if (!normalized) return { ok: false, normalized: '', reason: 'Choose RobloxPlayerBeta.exe or its containing version folder.' };
-    const metadata = inspectExecutables([normalized]);
-    const candidate = metadata.map(item => classicCandidateFromMetadata(item, 'manual', dependencies)).find(Boolean);
-    if (!candidate) return { ok: false, normalized, reason: 'The file is not a valid Roblox Corporation Roblox Player executable.' };
+    try {
+      if (!dependencies.fs.statSync(normalized).isFile()) {
+        return { ok: false, normalized, reason: 'The selected Roblox path does not point to a file.' };
+      }
+    } catch (_) {
+      return { ok: false, normalized, reason: 'The selected Roblox file is missing or cannot be opened.' };
+    }
+    const metadata = (inspected || inspectExecutables([normalized], inspectionWarnings)).find(item => {
+      const candidatePath = normalizePlayerPath(item && item.path, dependencies);
+      return candidatePath && candidatePath.toLowerCase() === normalized.toLowerCase();
+    });
+    const candidate = classicCandidateFromMetadata(metadata, 'manual', dependencies);
+    if (!candidate) return { ok: false, normalized, reason: inspectionReason(metadata, inspectionWarnings) };
     return { ok: true, normalized: candidate.playerPath, reason: '', candidate };
   }
 

@@ -9,9 +9,11 @@ function updateRailFoot() {
   el.title = updateReady ? `SUNDAY Launcher ${version} - update available` : `SUNDAY Launcher ${version}`;
   el.innerHTML = `${updateReady ? '<span class="dot-live"></span>' : ''}<span>SUNDAY ${esc(version)}</span>`;
 }
+const ROBLOX_DISCOVERY_WAIT_MS = 75_000;
+
 async function refreshStatus() {
   const [r, diagnostic] = await Promise.all([
-    call(() => api.status(), null),
+    call(() => api.status(), null, ROBLOX_DISCOVERY_WAIT_MS),
     call(() => api.adapterSelection(), null),
   ]);
   if (r && r.ok) {

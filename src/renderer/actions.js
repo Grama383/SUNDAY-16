@@ -354,7 +354,7 @@ document.addEventListener('click', async (e) => {
 
     case 'refresh-games': gamesBrowse(true); break;
     case 'redetect-from-launch': {
-      const detected = await call(() => api.detect(), { ok: false, found: false });
+      const detected = await call(() => api.detect(), { ok: false, found: false }, ROBLOX_DISCOVERY_WAIT_MS);
       await refreshStatus();
       if (state.view === 'instances') views.instances();
       toast(detected && detected.found ? `${detected.displayName || 'Roblox'} detected` : 'No verified Roblox installation was found', detected && detected.found ? 'good' : 'bad');
@@ -697,7 +697,7 @@ document.addEventListener('click', async (e) => {
       break;
     }
     case 'settings-browse': {
-      const r = await call(() => api.settings.browse());
+      const r = await call(() => api.settings.browse(), undefined, 0);
       if (r && r.ok && r.path) {
         const inp = $('#set-path'); if (inp) inp.value = r.path;
         const seg = $('#set-detect');
@@ -725,7 +725,7 @@ document.addEventListener('click', async (e) => {
     case 'redetect': {
       const saved = await call(() => api.settings.save(currentSettingsDraft()));
       if (saved && saved.ok) state.settings = saved.settings;
-      const detected = await call(() => api.detect(), { ok: false, found: false });
+      const detected = await call(() => api.detect(), { ok: false, found: false }, ROBLOX_DISCOVERY_WAIT_MS);
       await refreshStatus();
       views.settings();
       toast(detected && detected.found ? `${detected.displayName || 'Roblox'} detected` : 'No verified Roblox installation was found', detected && detected.found ? 'good' : 'bad');

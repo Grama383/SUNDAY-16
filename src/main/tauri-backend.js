@@ -678,8 +678,10 @@ function makeBackend(ctx) {
       const before = store.getSettings();
       const partial = Object.assign({}, payload.partial || {});
       if (typeof partial.robloxPath === 'string' && partial.robloxPath.trim()) {
-        const pathStatus = roblox.pathStatus(partial.robloxPath);
-        if (pathStatus.normalized) partial.robloxPath = pathStatus.normalized;
+        // Saving a preference does not verify it. Discovery always verifies it
+        // before reporting the installation as available.
+        const normalized = roblox.normalizePlayerPath(partial.robloxPath);
+        if (normalized) partial.robloxPath = normalized;
       }
       const settings = store.saveSettings(partial);
       if (Object.prototype.hasOwnProperty.call(partial, 'robloxPath')
