@@ -359,7 +359,14 @@ function createDiscoveryEngine(customDependencies = {}) {
         // Completed rows still pass the same signature and identity checks below.
         return parseInspectionLines(error.stdout);
       }
-      warnings.push('SUNDAY could not run the Windows signature verifier.');
+      const errorCode = error?.code || 'UNKNOWN';
+const exitStatus = error?.status ?? 'N/A';
+const signal = error?.signal || 'none';
+
+warnings.push(
+  `Windows signature verifier failed: ` +
+  `code=${errorCode}, exit=${exitStatus}, signal=${signal}`
+);
       return [];
     }
   }
