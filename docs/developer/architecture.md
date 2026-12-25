@@ -121,7 +121,7 @@ whether the saved setting or environment override selected it.
 
 The legacy adapter retains the established singleton handling, clone builder,
 tree validation, `RELEASED_BUT_BUSY` behavior, ownership capabilities, cleanup,
-and restart rules. Its logical allocator permits six managed clients and keeps
+and restart rules. Its logical allocator permits sixteen managed clients and keeps
 bounded physical slot headroom for released-but-still-mapped histories.
 Generated clone paths are validated before spawn, and no broad foreign-process
 cleanup is available.

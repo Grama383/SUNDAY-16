@@ -21,7 +21,7 @@ The adapter preserves the established:
 
 - per-slot clone builder and pre-spawn tree validation;
 - singleton compatibility handling;
-- six-managed-client logical allocation boundary with bounded physical headroom;
+- sixteen-managed-client logical allocation boundary with bounded physical headroom;
 - `RELEASED_BUT_BUSY` reclamation behavior;
 - process-capability ownership rules;
 - close, restart, cleanup, and sibling-preservation behavior.
@@ -40,7 +40,7 @@ modified.
 
 - This is not vendor-supported isolation.
 - Roblox updates may change filesystem, singleton, or launch behavior.
-- Six managed clients is a project boundary, not a performance guarantee.
+- Sixteen managed clients is a project boundary, not a performance guarantee.
 - SUNDAY never adopts a client it did not launch.
 - A Roblox error dialog is not considered a running client.
 - Live qualification is version- and environment-specific.
@@ -49,7 +49,7 @@ The allocator keeps logical client capacity separate from physical clone-slot
 history. A slot is reusable only after its exact ownership is released and its
 executable is no longer occupied. If several histories remain
 `RELEASED_BUT_BUSY`, bounded headroom allows a later safe slot without raising
-the managed-client ceiling above six.
+the managed-client ceiling above sixteen.
 
 Application restart recovery is equally fail-closed. The ownership store
 contains only non-secret process and file identity evidence. Exact matches are
@@ -85,7 +85,7 @@ This evidence applies only to that packaged candidate, Roblox build, Windows
 environment, and authorized account set. Roblox updates, local installation
 shape, or Windows changes can invalidate it; it is not a permanent guarantee.
 
-The full-capacity v1.8.18 gate exercises bulk six, incremental A+B then C
+The upstream full-capacity v1.8.18 gate exercises bulk six, incremental A+B then C
 through F, application restart while all six remain alive, clean seventh-launch
 rejection, exact restart/stop/reuse, and responsive `WINDOWSCLIENT`
 verification. A controlled bounded qualification may exercise fewer authorized

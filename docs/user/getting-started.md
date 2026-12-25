@@ -43,7 +43,7 @@ Windows user. It does not show the raw cookie in the normal interface. Read
 5. Manage clients SUNDAY launched in **Active clients**.
 
 Multi-instance mode is enabled by default on a fresh installation and can
-launch one to six managed clients through SUNDAY's legacy compatibility
+launch one to sixteen managed clients through SUNDAY's legacy compatibility
 path. Normal use does not require an environment variable, PowerShell command,
 or developer configuration. An explicit choice saved by an existing user is
 preserved during upgrade.

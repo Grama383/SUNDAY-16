@@ -2,10 +2,13 @@
 
 ### A Roblox account manager and multi-instance launcher for Windows.
 
-SUNDAY lets you manage multiple Roblox accounts, sign in, and launch up to six
+SUNDAY lets you manage multiple Roblox accounts, sign in, and launch up to sixteen
 managed Roblox clients from one desktop app.
 
 **One app. Multiple accounts. Multiple Roblox clients.**
+
+This fork raises the configured capacity to sixteen. Upstream downloads and
+release qualification reports apply to the original SUNDAY releases.
 
 [Download](https://github.com/SadinKai/SUNDAY/releases) ·
 [Documentation](docs/README.md) ·
@@ -24,7 +27,7 @@ managed Roblox clients from one desktop app.
 - **Manage multiple accounts** in one place.
 - **Sign in and switch accounts** without juggling browser profiles.
 - **Choose a game or destination** from SUNDAY.
-- **Launch up to six Roblox clients** through the legacy compatibility mode.
+- **Launch up to sixteen Roblox clients** through the legacy compatibility mode.
 - **See, focus, restart, or stop active clients** from one dashboard.
 - **Browse Roblox games and players** without leaving the app.
 
@@ -97,7 +100,7 @@ See [Troubleshooting](docs/user/troubleshooting.md) for more help.
 [![License: MIT](https://img.shields.io/badge/license-MIT-green.svg)](LICENSE)
 
 Roblox compatibility can change outside this project's control. The legacy
-path is bounded to six managed clients and is not vendor-supported isolation or
+path is bounded to sixteen managed clients and is not vendor-supported isolation or
 a performance guarantee. Use only accounts, installations, and processes you
 own or are authorized to operate.
 
@@ -136,7 +139,7 @@ npm test
 npm run start
 ```
 
-The default adapter is the bounded legacy compatibility adapter for up to six
+The default adapter is the bounded legacy compatibility adapter for up to sixteen
 clients. An explicit saved opt-out selects the unavailable planning-only
 adapter. Build, packaging, installer, and qualification commands are
 documented in [Development](docs/developer/development.md) and

@@ -92,7 +92,7 @@ test('legacy compatibility remains bounded, exactly selected, and has no broad p
   assert.match(selector, /LEGACY_COMPAT === '1'/);
   assert.match(legacy, /class LegacyRobloxIsolationAdapter/);
   assert.match(legacy, /LEGACY CROSS-PROCESS COMPATIBILITY ACTION/);
-  assert.match(capacity, /MAX_LEGACY_MANAGED_CLIENTS = 6/);
+  assert.match(capacity, /MAX_LEGACY_MANAGED_CLIENTS = 16/);
   assert.match(capacity, /MAX_LEGACY_PHYSICAL_SLOTS = MAX_LEGACY_MANAGED_CLIENTS/);
   assert.match(legacy, /instance-\$\{index \+ 1\}/);
   assert.match(backend, /legacyManagedClients: capacity/);
@@ -370,7 +370,7 @@ test('v1.8.18 release qualification uses packaged real-Windows launch gates, not
   assert.doesNotMatch(smoke, /SUNDAY_ISOLATED_VM/);
 });
 
-test('live packaged launch qualification is explicit, six-client, guarded, and credential silent', () => {
+test('live packaged launch qualification is explicit, capacity-bounded, guarded, and credential silent', () => {
   const packageJson = JSON.parse(read('package.json'));
   const legacy = read('scripts/qualify-settings-live.mjs');
   assert.equal(packageJson.scripts['test:singleclient-packaged-live'], undefined);

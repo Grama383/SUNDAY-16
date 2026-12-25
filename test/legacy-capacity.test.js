@@ -17,11 +17,11 @@ const { LegacyCloneManager, LegacyRobloxIsolationAdapter, SLOT_STATES } = requir
 const { ISOLATION_STATES } = require('../src/main/roblox-isolation-adapter');
 const model = require('../src/renderer/model');
 
-test('canonical legacy capacity is six with bounded multi-generation physical headroom', () => {
-  assert.equal(MAX_LEGACY_MANAGED_CLIENTS, 6);
-  assert.ok(MAX_LEGACY_PHYSICAL_SLOTS > MAX_LEGACY_MANAGED_CLIENTS + 1);
-  assert.equal(model.managedClientCapacity({ legacyManagedClients: { maxConcurrent: 6 } }, true), 6);
-  assert.equal(model.managedClientCapacity({ legacyManagedClients: { maxConcurrent: 6 } }, false), 1);
+test('canonical legacy capacity is sixteen with bounded multi-generation physical headroom', () => {
+  assert.equal(MAX_LEGACY_MANAGED_CLIENTS, 16);
+  assert.equal(MAX_LEGACY_PHYSICAL_SLOTS, 64);
+  assert.equal(model.managedClientCapacity({ legacyManagedClients: { maxConcurrent: 16 } }, true), 16);
+  assert.equal(model.managedClientCapacity({ legacyManagedClients: { maxConcurrent: 16 } }, false), 1);
 });
 
 test('completed launch selection removes only successful participants', () => {
@@ -245,8 +245,8 @@ test('coordinator drops a stale capability when restart fails after the old clie
   }
 });
 
-test('allocator skips multiple released-but-busy histories, prefers a proven reusable slot, and admits six active reservations', () => {
-  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'sunday-six-allocator-'));
+test('allocator skips multiple released-but-busy histories, prefers a proven reusable slot, and admits the full reservation count', () => {
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'sunday-capacity-allocator-'));
   try {
     for (const slotId of ['instance-1', 'instance-2', 'instance-3']) {
       fs.mkdirSync(path.join(root, slotId));
@@ -268,14 +268,15 @@ test('allocator skips multiple released-but-busy histories, prefers a proven reu
       executablePath: path.join(root, slotId, 'RobloxPlayerBeta.exe'),
       launchExecutablePath: path.join(root, slotId, 'RobloxPlayerBeta.exe'),
     });
-    const allocated = Array.from({ length: 6 }, () => manager.acquire('C:\\Roblox', [{ executablePath: 'C:\\Foreign\\RobloxPlayerBeta.exe' }], null, new Map()));
-    assert.deepEqual(allocated.map(item => item.slotId), [
-      'instance-3', 'instance-4', 'instance-5', 'instance-6', 'instance-7', 'instance-8',
-    ]);
+    const allocated = Array.from({ length: MAX_LEGACY_MANAGED_CLIENTS }, () => manager.acquire('C:\\Roblox', [{ executablePath: 'C:\\Foreign\\RobloxPlayerBeta.exe' }], null, new Map()));
+    assert.deepEqual(
+      allocated.map(item => item.slotId),
+      Array.from({ length: MAX_LEGACY_MANAGED_CLIENTS }, (_, index) => `instance-${index + 3}`),
+    );
     assert.equal(manager.capacitySnapshot().releasedButBusySlotCount, 2);
     assert.throws(
       () => manager.acquire('C:\\Roblox', [], null, new Map()),
-      /6 active or in-flight managed clients/,
+      new RegExp(`${MAX_LEGACY_MANAGED_CLIENTS} active or in-flight managed clients`),
     );
   } finally {
     fs.rmSync(root, { recursive: true, force: true });
@@ -371,7 +372,7 @@ class FakeCloneManager {
 }
 
 function legacyRuntimeFixture() {
-  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'sunday-six-restart-'));
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'sunday-capacity-restart-'));
   const database = new StateDatabase({ path: path.join(dir, 'state.sqlite3'), assertOwner: () => true });
   const ownershipStore = new LegacyOwnershipStore({ database });
   const processes = [];
@@ -485,31 +486,34 @@ function participants(start, count) {
   });
 }
 
-test('legacy runtime launches six, rejects a seventh, restores exact ownership, and restarts one into safe headroom', async () => {
+test('legacy runtime fills capacity, rejects an extra launch, restores exact ownership, and restarts one into safe headroom', async () => {
   const f = legacyRuntimeFixture();
   try {
     const firstRuntime = f.createRuntime('owner-before-restart');
     const launched = await firstRuntime.coordinator.prepare({
-      name: 'Bulk six',
-      participants: participants(1, 6),
+      name: 'Bulk capacity',
+      participants: participants(1, MAX_LEGACY_MANAGED_CLIENTS),
       target: { type: 'HOME' },
     });
     assert.equal(launched.ok, true);
-    assert.equal((await firstRuntime.adapter.health()).count, 6);
-    assert.deepEqual(launched.plan.operations.map(operation => operation.instanceId), [
-      'instance-1', 'instance-2', 'instance-3', 'instance-4', 'instance-5', 'instance-6',
-    ]);
+    assert.equal((await firstRuntime.adapter.health()).count, MAX_LEGACY_MANAGED_CLIENTS);
+    assert.deepEqual(
+      launched.plan.operations.map(operation => operation.instanceId),
+      Array.from({ length: MAX_LEGACY_MANAGED_CLIENTS }, (_, index) => `instance-${index + 1}`),
+    );
     const originalPids = launched.plan.operations.map(operation => operation.pid);
     assert.equal(firstRuntime.store.get(launched.planId).operations.every(operation => operation.capability === null), true);
     assert.equal(f.ownershipStore.list().every(record => record.capability === undefined), true);
 
-    const seventh = await firstRuntime.coordinator.prepare({
-      name: 'Seventh', participants: participants(7, 1), target: { type: 'HOME' },
+    const overCapacity = await firstRuntime.coordinator.prepare({
+      name: 'Over capacity',
+      participants: participants(MAX_LEGACY_MANAGED_CLIENTS + 1, 1),
+      target: { type: 'HOME' },
     });
-    assert.equal(seventh.ok, false);
-    assert.equal(seventh.plan.state, PLAN_STATES.BLOCKED);
-    assert.equal(seventh.failureCode, 'CAPACITY_REACHED');
-    assert.equal(f.processes.length, 6);
+    assert.equal(overCapacity.ok, false);
+    assert.equal(overCapacity.plan.state, PLAN_STATES.BLOCKED);
+    assert.equal(overCapacity.failureCode, 'CAPACITY_REACHED');
+    assert.equal(f.processes.length, MAX_LEGACY_MANAGED_CLIENTS);
 
     f.processes.push({
       pid: 9999,
@@ -519,8 +523,8 @@ test('legacy runtime launches six, rejects a seventh, restores exact ownership, 
     firstRuntime.adapter.shutdown();
 
     const secondRuntime = f.createRuntime('owner-after-restart');
-    assert.equal(secondRuntime.adapter.restoredOwnership().length, 6);
-    assert.equal((await secondRuntime.adapter.health()).count, 6);
+    assert.equal(secondRuntime.adapter.restoredOwnership().length, MAX_LEGACY_MANAGED_CLIENTS);
+    assert.equal((await secondRuntime.adapter.health()).count, MAX_LEGACY_MANAGED_CLIENTS);
     assert.equal(secondRuntime.monitor.managed.has(9999), false);
     const restoredPlan = secondRuntime.coordinator.get(launched.planId);
     assert.equal(restoredPlan.state, PLAN_STATES.COMPLETED);
@@ -529,7 +533,7 @@ test('legacy runtime launches six, rejects a seventh, restores exact ownership, 
     const target = restoredPlan.operations[1];
     const restarted = await secondRuntime.coordinator.restart(restoredPlan.planId, target.operationId);
     assert.equal(restarted.ok, true);
-    assert.equal(restarted.operation.instanceId, 'instance-7');
+    assert.equal(restarted.operation.instanceId, `instance-${MAX_LEGACY_MANAGED_CLIENTS + 1}`);
     assert.notEqual(restarted.operation.pid, target.pid);
     assert.equal(secondRuntime.cloneManager.busy.has('instance-2'), true);
     const siblingPids = (await secondRuntime.adapter.health()).running
@@ -539,7 +543,7 @@ test('legacy runtime launches six, rejects a seventh, restores exact ownership, 
 
     const stopped = await secondRuntime.coordinator.stop(restoredPlan.planId, target.operationId);
     assert.equal(stopped.ok, true);
-    assert.equal((await secondRuntime.adapter.health()).count, 5);
+    assert.equal((await secondRuntime.adapter.health()).count, MAX_LEGACY_MANAGED_CLIENTS - 1);
     const duplicate = await secondRuntime.coordinator.prepare({
       name: 'Duplicate account', participants: participants(1, 1), target: { type: 'HOME' },
     });
@@ -549,7 +553,7 @@ test('legacy runtime launches six, rejects a seventh, restores exact ownership, 
       name: 'Reuse freed capacity', participants: participants(2, 1), target: { type: 'HOME' },
     });
     assert.equal(replacement.ok, true);
-    assert.equal((await secondRuntime.adapter.health()).count, 6);
+    assert.equal((await secondRuntime.adapter.health()).count, MAX_LEGACY_MANAGED_CLIENTS);
     assert.notEqual(replacement.plan.operations[0].pid, target.pid);
     assert.equal(f.processes.some(row => row.pid === 9999), true);
     secondRuntime.adapter.shutdown();

@@ -114,11 +114,11 @@ document.addEventListener('click', async (e) => {
         if (!ok) break;
       }
       elAction.disabled = true;
-      const r = await call(() => api.launch.quick(n));
+      const r = await call(() => api.launch.quick(n), undefined, n > 1 ? 0 : undefined);
       elAction.disabled = false;
       if (handlePreparedPlan(r)) break;
       if (r && r.ok) { clearLaunchFailure(); toast(`Launched ${r.launched} client${r.launched === 1 ? '' : 's'}` + (r.failed ? `, ${r.failed} failed` : ''), 'good'); }
-      else presentLaunchFailure(r, () => call(() => api.launch.quick(n)));
+      else presentLaunchFailure(r, () => call(() => api.launch.quick(n), undefined, n > 1 ? 0 : undefined));
       break;
     }
     case 'launch-accounts': case 'launch-selected': {
@@ -481,8 +481,8 @@ document.addEventListener('click', async (e) => {
       if (!ids.length) { toast('None of this session\'s accounts exist anymore', 'bad'); break; }
       elAction.disabled = true;
       const r = session.gameId && session.placeId
-        ? await call(() => api.launch.join(ids, session.placeId, session.gameId))
-        : await call(() => api.launch.accounts(ids, session.placeId || ''));
+        ? await call(() => api.launch.join(ids, session.placeId, session.gameId), undefined, ids.length > 1 ? 0 : undefined)
+        : await call(() => api.launch.accounts(ids, session.placeId || ''), undefined, ids.length > 1 ? 0 : undefined);
       elAction.disabled = false;
       if (handlePreparedPlan(r)) break;
       if (r && r.ok) {
@@ -493,8 +493,8 @@ document.addEventListener('click', async (e) => {
         }
         if (session.keepAlive && session.placeId) armWatchdog(ids.map(id => ({ accountId: id, placeId: session.placeId, gameInstanceId: session.gameId, name: session.name })));
       } else presentLaunchFailure(r, () => session.gameId && session.placeId
-        ? call(() => api.launch.join(ids, session.placeId, session.gameId))
-        : call(() => api.launch.accounts(ids, session.placeId || '')));
+        ? call(() => api.launch.join(ids, session.placeId, session.gameId), undefined, ids.length > 1 ? 0 : undefined)
+        : call(() => api.launch.accounts(ids, session.placeId || ''), undefined, ids.length > 1 ? 0 : undefined));
       break;
     }
     case 'session-delete': {
@@ -570,7 +570,7 @@ document.addEventListener('click', async (e) => {
       const keepAlive = !!($('#fill-keepalive') && $('#fill-keepalive').checked);
       elAction.disabled = true;
       elAction.innerHTML = '<span class="spinner dark"></span> Planning…';
-      const r = await call(() => api.launch.autoFill(draft.ids, draft.placeId, { spread: draft.spread, keepAlive, name: draft.name }), undefined, 300000);
+      const r = await call(() => api.launch.autoFill(draft.ids, draft.placeId, { spread: draft.spread, keepAlive, name: draft.name }), undefined, draft.ids.length > 1 ? 0 : 300000);
       state.fillDraft = null;
       closeModal();
       state.servers = null;
@@ -635,7 +635,7 @@ document.addEventListener('click', async (e) => {
       if (!ids.length) { toast('Those accounts are no longer available', 'bad'); closePersonJoinDialog(); break; }
       join.joining = true;
       renderPersonJoinDialog();
-      const r = await call(() => api.launch.joinPersonMulti(ids, join.userId));
+      const r = await call(() => api.launch.joinPersonMulti(ids, join.userId), undefined, ids.length > 1 ? 0 : undefined);
       if (handlePreparedPlan(r)) {
         closePersonJoinDialog();
         break;
@@ -647,7 +647,7 @@ document.addEventListener('click', async (e) => {
       } else {
         join.joining = false;
         renderPersonJoinDialog();
-        presentLaunchFailure(r, () => call(() => api.launch.joinPersonMulti(ids, join.userId)));
+        presentLaunchFailure(r, () => call(() => api.launch.joinPersonMulti(ids, join.userId), undefined, ids.length > 1 ? 0 : undefined));
       }
       break;
     }

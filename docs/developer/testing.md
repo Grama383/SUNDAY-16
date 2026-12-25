@@ -84,11 +84,11 @@ They are never part of CI or a normal build.
 Release qualification starts the exact candidate without `LEGACY_COMPAT` and
 with a fresh temporary profile. It must prove that a missing preference selects
 the legacy adapter by default without spawning Roblox automatically. With the
-authorized saved-account profile it then exercises one client, bulk six, and
-incremental A+B then C, D, E, and F through the real packaged UI. It verifies
-selection clearing, six distinct responsive `WINDOWSCLIENT` processes,
-application restart recovery with all six alive, clean seventh-launch
-rejection, focus, exact stop/restart while siblings remain, slot reuse,
+authorized saved-account profile it then exercises one client, a full batch,
+and incremental launch through the real packaged UI. It verifies selection
+clearing, distinct responsive `WINDOWSCLIENT` processes, application restart
+recovery with all clients alive, the capacity reported by the UI and backend,
+focus, exact stop/restart while siblings remain, slot reuse,
 teardown, clone cleanup, explicit disable/restart to the unavailable adapter,
 and the exact environment override. The environment-override drivers remain
 backward-compatibility checks; they do not substitute for the default
@@ -104,7 +104,7 @@ Remove-Item Env:LEGACY_COMPAT -ErrorAction SilentlyContinue
 npm run test:legacy-settings-packaged
 ```
 
-By default it requires six distinct non-expired saved accounts. For a bounded
+By default it requires sixteen distinct non-expired saved accounts. For a bounded
 qualification, set `SUNDAY_LIVE_QUALIFICATION_CLIENTS` to the number of
 authorized accounts available (for example, `4`). The report records that
 count, and any release using the evidence must disclose that the unexercised

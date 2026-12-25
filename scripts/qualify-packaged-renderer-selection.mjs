@@ -4,8 +4,11 @@ import net from 'node:net';
 import os from 'node:os';
 import path from 'node:path';
 import { spawn } from 'node:child_process';
+import { createRequire } from 'node:module';
 import { fileURLToPath } from 'node:url';
 
+const require = createRequire(import.meta.url);
+const { MAX_LEGACY_MANAGED_CLIENTS } = require('../src/main/legacy-capacity');
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const executable = process.env.SUNDAY_TEST_EXE ? path.resolve(process.env.SUNDAY_TEST_EXE) : '';
 const expectedVersion = JSON.parse(fs.readFileSync(path.join(root, 'package.json'), 'utf8')).version;
@@ -273,7 +276,8 @@ try {
 
   assert(result.appVersion === expectedVersion,
     `Packaged version mismatch: expected ${expectedVersion}, received ${result.appVersion}.`);
-  assert(Number(result.maxConcurrent) === 6, 'Packaged backend did not expose six-client capacity.');
+  assert(Number(result.maxConcurrent) === MAX_LEGACY_MANAGED_CLIENTS,
+    'Packaged backend did not expose the configured capacity.');
   assert(result.selectionHelperPresent, 'Packaged renderer does not expose selectionAfterLaunch.');
   assert(JSON.stringify(result.calls) === JSON.stringify([['A', 'B'], ['C'], ['D']]),
     `Unexpected packaged launch participants: ${JSON.stringify(result.calls)}.`);

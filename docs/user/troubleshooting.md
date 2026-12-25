@@ -75,9 +75,9 @@ uses hard-linked content. SUNDAY should allocate another available slot and
 reclaim the busy slot only after ownership evidence clears. Do not terminate
 foreign Roblox processes to force reuse.
 
-## Capacity says six clients are already managed
+## Capacity says sixteen clients are already managed
 
-Six concurrent SUNDAY-managed clients is the intentional logical ceiling. Stop
+Sixteen concurrent SUNDAY-managed clients is the intentional logical ceiling. Stop
 one owned client and wait for Diagnostics to show available capacity before
 launching another. Do not delete clone folders or terminate an unrelated
 Roblox process. A released slot can remain busy temporarily; SUNDAY will use

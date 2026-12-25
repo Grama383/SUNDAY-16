@@ -3,7 +3,7 @@
 // This is the single product-policy limit for the legacy real-Windows Roblox
 // compatibility path. Renderer surfaces receive it from app_status; they must
 // not duplicate the value.
-const MAX_LEGACY_MANAGED_CLIENTS = 6;
+const MAX_LEGACY_MANAGED_CLIENTS = 16;
 
 // Released clone directories can remain physically busy while sibling Roblox
 // processes map shared hard-linked bytes. Keep bounded headroom for several

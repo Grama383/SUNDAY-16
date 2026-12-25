@@ -50,9 +50,9 @@ npm run test:legacy-settings-packaged
 
 The report is local, sanitized qualification evidence and is never packaged as
 a public asset. The default full-capacity run proves fresh-profile default
-activation without `LEGACY_COMPAT`, one client, bulk six, incremental A+B then
-C through F, selection clearing, six responsive clients, application restart
-with all six alive, clean seventh-launch rejection, exact restart, sibling
+activation without `LEGACY_COMPAT`, one client, full-batch and incremental
+launches, selection clearing, responsive clients, application restart with
+all clients alive, the configured maximum, exact restart, sibling
 preservation, slot reuse, teardown, clone cleanup, explicit disable/restart,
 and exact environment-override behavior. A controlled partial run may set
 `SUNDAY_LIVE_QUALIFICATION_CLIENTS` (for example, to `4`) to qualify only the

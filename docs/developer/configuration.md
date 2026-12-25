@@ -28,7 +28,7 @@ in this preference.
 | `SUNDAY_USER_DATA` | Overrides the runtime-state directory for controlled tests. | OS application-data location |
 | `SUNDAY_TEST_EXE` | Exact packaged executable for guarded real-Windows launch qualification. | absent |
 | `SUNDAY_LIVE_SETTINGS_QUALIFICATION` | Explicit guard for the authorized packaged multi-instance test. | absent |
-| `SUNDAY_LIVE_QUALIFICATION_CLIENTS` | Controlled partial-capacity count for the guarded packaged test; must be `1` through the canonical six-client maximum. | canonical maximum |
+| `SUNDAY_LIVE_QUALIFICATION_CLIENTS` | Controlled partial-capacity count for the guarded packaged test; must be `1` through the configured client maximum. | canonical maximum |
 
 `LEGACY_COMPAT=true` does not enable the legacy adapter. An exact environment
 value of `1` takes effect even when the saved preference is off. The backend

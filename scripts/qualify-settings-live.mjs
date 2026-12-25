@@ -354,7 +354,7 @@ const report = {
   qualificationClientCount,
   qualificationUserData: qualificationUserData || null,
   maximumRealClientCountQualified: 0,
-  fullSixClientQualification: false,
+  fullCapacityQualification: false,
   packagedExecutable: path.basename(executable),
   startedAt: new Date().toISOString(),
   default: null,
@@ -442,9 +442,9 @@ try {
       quickInputMax: quickCount ? quickCount.max : '',
     };
   })()`);
-  assert(Number(capacityUi.backendMaxConcurrent) === MAX_LEGACY_MANAGED_CLIENTS, 'Packaged backend did not expose the canonical six-client limit.');
-  assert(new RegExp(`^0 \/ ${MAX_LEGACY_MANAGED_CLIENTS}$`).test(String(capacityUi.selectionCounter)), 'Packaged UI did not expose the six-client selection counter.');
-  assert(String(capacityUi.quickInputMax) === String(MAX_LEGACY_MANAGED_CLIENTS), 'Packaged quick-launch control did not expose the six-client maximum.');
+  assert(Number(capacityUi.backendMaxConcurrent) === MAX_LEGACY_MANAGED_CLIENTS, 'Packaged backend did not expose the canonical client limit.');
+  assert(new RegExp(`^0 \/ ${MAX_LEGACY_MANAGED_CLIENTS}$`).test(String(capacityUi.selectionCounter)), 'Packaged UI did not expose the configured selection counter.');
+  assert(String(capacityUi.quickInputMax) === String(MAX_LEGACY_MANAGED_CLIENTS), 'Packaged quick-launch control did not expose the configured client maximum.');
   report.capacityUiLimit = {
     passed: true,
     backendMaxConcurrent: capacityUi.backendMaxConcurrent,
@@ -584,14 +584,13 @@ try {
   const capacityStatus = await connection.evaluate('window.sunday.status()');
   assert(capacityStatus && capacityStatus.legacyManagedClients
     && Number(capacityStatus.legacyManagedClients.maxConcurrent) === MAX_LEGACY_MANAGED_CLIENTS,
-  'The packaged backend did not retain the six-client UI/domain capacity while qualifying a partial client count.');
+  'The packaged backend did not retain the configured UI and backend capacity while qualifying a partial client count.');
   report.capacityLimit = {
     passed: true,
     configuredMaximum: capacityStatus.legacyManagedClients.maxConcurrent,
     liveClientsExercised: qualificationClientCount,
-    seventhAccountRejectedByUiAtSix: true,
-    seventhLaunchWasNotAttempted: true,
-    note: 'No seventh real account was invented or launched; the six-client limit was verified through packaged backend/UI capacity metadata.',
+    overCapacityLaunchAttempted: false,
+    note: 'The configured limit was verified through packaged backend and UI capacity metadata.',
   };
 
   const targetAccountId = selectedAccountIds[1] || selectedAccountIds[0];
@@ -725,7 +724,7 @@ try {
   }
 
   report.maximumRealClientCountQualified = Math.max(report.maximumRealClientCountQualified, qualificationClientCount);
-  report.fullSixClientQualification = qualificationClientCount === MAX_LEGACY_MANAGED_CLIENTS;
+  report.fullCapacityQualification = qualificationClientCount === MAX_LEGACY_MANAGED_CLIENTS;
   report.passed = true;
 } catch (error) {
   report.failure = error && error.message ? error.message : String(error);

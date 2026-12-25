@@ -97,7 +97,7 @@ const report = {
   closeOneKeepOne: { passed: false },
   restartOneKeepOne: { passed: false },
   keeper: { passed: false },
-  sixAccount: { passed: false },
+  fullCapacity: { passed: false },
   failures: [],
 };
 
@@ -192,7 +192,7 @@ try {
     report.restartOneKeepOne = { passed: false, skipped: true, reason: 'Two-account-only evidence run.' };
     report.closeOneKeepOne = { passed: false, skipped: true, reason: 'Two-account-only evidence run.' };
     report.keeper = { passed: false, skipped: true, reason: 'Two-account-only evidence run.' };
-    report.sixAccount = { passed: false, blocked: true, reason: 'The full six-client gate was explicitly excluded.' };
+    report.fullCapacity = { passed: false, blocked: true, reason: 'The full-capacity gate was explicitly excluded.' };
   } else {
   const restarted = await call('instance_restart', { capability: first.capability }, 180000);
   const restartedOperation = restarted && restarted.operation;
@@ -248,22 +248,22 @@ try {
   await call('keeper_disarm_all');
 
   if (ids.length < MAX_LEGACY_MANAGED_CLIENTS) {
-    report.sixAccount = {
+    report.fullCapacity = {
       passed: false,
       blocked: true,
       reason: `${MAX_LEGACY_MANAGED_CLIENTS} distinct saved Roblox accounts are required; found ${ids.length}.`,
     };
   } else {
-    const six = await launchAccounts(ids);
-    report.sixAccount = {
+    const bulk = await launchAccounts(ids);
+    report.fullCapacity = {
       passed: true,
-      pids: six.pids,
-      instanceIds: six.instanceIds,
-      durationMs: six.durationMs,
+      pids: bulk.pids,
+      instanceIds: bulk.instanceIds,
+      durationMs: bulk.durationMs,
       allRemainedAlive: true,
     };
     await sleep(5000);
-    await waitForCapabilities(six.rows.map(row => row.capability));
+    await waitForCapabilities(bulk.rows.map(row => row.capability));
   }
   }
 } catch (error) {
@@ -276,7 +276,7 @@ try {
     || (report.closeOneKeepOne.passed
       && report.restartOneKeepOne.passed
       && report.keeper.passed
-      && report.sixAccount.passed));
+      && report.fullCapacity.passed));
   const outputDirectory = path.join(root, 'artifacts');
   fs.mkdirSync(outputDirectory, { recursive: true });
   const outputPath = path.join(outputDirectory, 'phase7-legacy-multiclient-result.json');
