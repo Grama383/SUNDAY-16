@@ -330,19 +330,45 @@ function createDiscoveryEngine(customDependencies = {}) {
     return path.join(systemRoot, 'System32', name);
   }
 
-  function runPowerShell(script, extraEnv = {}, timeout = POWERSHELL_TIMEOUT_MS) {
+function runPowerShell(script, extraEnv = {}, timeout = POWERSHELL_TIMEOUT_MS) {
     const utf8Output = '[Console]::OutputEncoding = [System.Text.UTF8Encoding]::new($false)';
-    const encodedScript = Buffer.from(`${utf8Output}\n${script}`, 'utf16le').toString('base64');
-    return dependencies.execFileSync(systemExecutable('WindowsPowerShell\\v1.0\\powershell.exe'), [
-      '-NoLogo', '-NoProfile', '-NonInteractive', '-ExecutionPolicy', 'Bypass', '-EncodedCommand', encodedScript,
-    ], {
-      encoding: 'utf8',
-      timeout,
-      windowsHide: true,
-      maxBuffer: MAX_PROCESS_OUTPUT,
-      stdio: ['ignore', 'pipe', 'pipe'],
-      env: Object.assign({}, dependencies.env, extraEnv),
-    });
+    const encodedScript = Buffer.from(
+      `${utf8Output}\r\n${script}`,
+      'utf16le'
+    ).toString('base64');
+
+    const env = {};
+
+    for (const [key, value] of Object.entries(dependencies.env)) {
+      if (value != null) {
+        env[key.toUpperCase()] = String(value);
+      }
+    }
+
+    for (const [key, value] of Object.entries(extraEnv)) {
+      if (value != null) {
+        env[key.toUpperCase()] = String(value);
+      }
+    }
+
+    return dependencies.execFileSync(
+      systemExecutable('WindowsPowerShell\\v1.0\\powershell.exe'),
+      [
+        '-NoLogo',
+        '-NoProfile',
+        '-NonInteractive',
+        '-EncodedCommand',
+        encodedScript,
+      ],
+      {
+        encoding: 'utf8',
+        timeout,
+        windowsHide: true,
+        maxBuffer: MAX_PROCESS_OUTPUT,
+        stdio: ['ignore', 'pipe', 'pipe'],
+        env,
+      }
+    );
   }
 
   function inspectExecutables(candidatePaths, warnings = []) {
